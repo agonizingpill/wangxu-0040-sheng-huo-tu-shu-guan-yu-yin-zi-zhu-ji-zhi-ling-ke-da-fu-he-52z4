@@ -23,3 +23,12 @@ Python 3.11 和 FastAPI 监听 19619，网关 18619，PostgreSQL 18119。Worker 
 7. 11:15 由不参与建版的主管签发，公告固定版本、审核摘要和兼容键序。
 
 每个语言的 L1 逻辑回归使用标准化后的速度、现场噪声、起音延迟以及重复提示特征。返回失败概率、非零标准化系数、训练样本计数和 SHA-256。至少 24 样本且两类各至少 5 条。发布时每个必达语言变体需要两位互异的现场成功读者和经核验的可达键序。历史、现场证据和签发凭单按独立事实表持久化。状态枚举在迁移 010，实测来源在迁移 020 和 `domain/trial_metrics.py`，许可由 `core/access.py` 与各模块路由维护。所有演示测次为合成记录。许可证见 LICENSE。
+
+## 分麦（指向麦分配）子系统
+
+在语音复核之外，仓库实现了“一场试读一支指向麦”的分配闭环，详见 [`backend/MIC_ALLOCATION.md`](backend/MIC_ALLOCATION.md) 与 `backend/migrations/040_mic_allocation.sql`：
+
+- 按**同语种**带麦型读样估计换麦成功率收益，评分兼顾“收益涨得最多”（权重 0.75）与“很少换麦的指令”探索（权重 0.25）；每位候选读者都有严格为正的领麦概率（softmax + 概率下限，和为 1），实领由场次种子确定性抽样。
+- 两位馆员并发提交同场申请由行锁 + 唯一安排保证**同一份安排、同一组概率**（`POST /mic-sessions/{code}/arrangement` 幂等，`GET /mic-sessions/{code}/probabilities` 可查）。
+- 晚到记录固定归回原场；用错麦、无回音记录标记排除、不计收益；无麦型旧读样只喂 L1 风险模型作风险参考；下一场只使用已收回（recovered）的有效结果。
+- 验证：`cd backend && python -m pytest tests/ -q`（43 项）；演示场景 `python -m scripts.seed_mic_demo` 后运行 `python scripts/run_mic_demo.py`，中文报告与 JSON 工件输出到 `artifacts/mic/`。
